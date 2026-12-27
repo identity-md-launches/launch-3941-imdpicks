@@ -288,39 +288,45 @@ contract IMDPicksTest is Test {
         vm.prank(deployer);
         token.transfer(alice, 1_000 ether);
 
-        string[24] memory signatures = [
-            "mint(address,uint256)",
-            "mint(uint256)",
-            "mint()",
-            "issue(uint256)",
-            "burn(uint256)",
-            "burnFrom(address,uint256)",
-            "owner()",
-            "setOwner(address)",
-            "transferOwnership(address)",
-            "renounceOwnership()",
-            "upgradeTo(address)",
-            "initialize(address)",
-            "pause()",
-            "unpause()",
-            "setMinter(address)",
-            "blacklist(address)",
-            "blocklist(address)",
-            "freeze(address)",
-            "freezeAccount(address)",
-            "setBlacklist(address,bool)",
-            "lock(address)",
-            "disableTransfers()",
-            "setTransfersEnabled(bool)",
-            "seize(address)"
+        // Encode each real ABI shape: an address in a bool slot could reject during decoding
+        // even if the privileged function existed. Exercise both boolean values as well.
+        bytes[29] memory payloads = [
+            abi.encodeWithSignature("mint(address,uint256)", alice, 1 ether),
+            abi.encodeWithSignature("mint(uint256)", 1 ether),
+            abi.encodeWithSignature("mint()"),
+            abi.encodeWithSignature("issue(uint256)", 1 ether),
+            abi.encodeWithSignature("burn(uint256)", 1 ether),
+            abi.encodeWithSignature("burnFrom(address,uint256)", alice, 1 ether),
+            abi.encodeWithSignature("owner()"),
+            abi.encodeWithSignature("setOwner(address)", alice),
+            abi.encodeWithSignature("transferOwnership(address)", alice),
+            abi.encodeWithSignature("renounceOwnership()"),
+            abi.encodeWithSignature("upgradeTo(address)", alice),
+            abi.encodeWithSignature("initialize(address)", alice),
+            abi.encodeWithSignature("pause()"),
+            abi.encodeWithSignature("unpause()"),
+            abi.encodeWithSignature("setMinter(address)", alice),
+            abi.encodeWithSignature("blacklist(address)", alice),
+            abi.encodeWithSignature("blocklist(address)", alice),
+            abi.encodeWithSignature("freeze(address)", alice),
+            abi.encodeWithSignature("freezeAccount(address)", alice),
+            abi.encodeWithSignature("setBlacklist(address,bool)", alice, true),
+            abi.encodeWithSignature("setBlacklist(address,bool)", alice, false),
+            abi.encodeWithSignature("lock(address)", alice),
+            abi.encodeWithSignature("disableTransfers()"),
+            abi.encodeWithSignature("setTransfersEnabled(bool)", true),
+            abi.encodeWithSignature("setTransfersEnabled(bool)", false),
+            abi.encodeWithSignature("seize(address)", alice),
+            abi.encodeWithSignature("seize(address,uint256)", alice, 1 ether),
+            abi.encodeWithSignature("setBlocked(address,bool)", alice, true),
+            abi.encodeWithSignature("setBlocked(address,bool)", alice, false)
         ];
         address[3] memory callers = [deployer, alice, address(this)];
-        for (uint256 i = 0; i < signatures.length; i++) {
-            bytes memory data = abi.encodeWithSignature(signatures[i], alice, uint256(1 ether));
+        for (uint256 i = 0; i < payloads.length; i++) {
             for (uint256 c = 0; c < callers.length; c++) {
                 vm.prank(callers[c]);
-                (bool ok,) = address(token).call(data);
-                assertFalse(ok, signatures[i]);
+                (bool ok,) = address(token).call(payloads[i]);
+                assertFalse(ok, "an unimplemented mint, burn or admin selector succeeded");
             }
         }
         assertEq(token.totalSupply(), SUPPLY);
